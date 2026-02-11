@@ -63,6 +63,15 @@ const config: Config = {
           800: '#6b21a8',
           900: '#581c87',
         },
+        // Cockpit theme colors
+        cockpit: {
+          bg: '#0a0a0b',
+          card: '#131316',
+          border: '#2a2a2f',
+          accent: '#C0C0C0',
+          text: '#e8e8e8',
+          'text-muted': '#909090',
+        },
         // Functional colors
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
