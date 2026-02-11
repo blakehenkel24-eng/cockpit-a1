@@ -193,10 +193,6 @@
 .bg-silver-gradient {
   background: linear-gradient(135deg, #C0C0C0 0%, #E8E8E8 50%, #A8A8A8 100%);
 }
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
 
 /* Typing indicator animation */
 @keyframes typing-bounce {
