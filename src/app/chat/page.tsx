@@ -66,18 +66,17 @@ export default function ChatPage() {
     setIsLoading(true)
 
     try {
-      await fetch(`/api/openclaw/agents/${selectedSession}/message`, {
+      await fetch(`/api/openclaw/agents/${encodeURIComponent(selectedSession)}/message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: input }),
       })
 
-      // Add a placeholder response (in real implementation, you'd poll for response)
       setTimeout(() => {
         const agentMessage: ChatMessage = {
           id: crypto.randomUUID(),
           role: 'agent',
-          content: 'Message sent to agent. Check the session logs for response.',
+          content: 'Message sent to agent. Check session logs for response.',
           timestamp: new Date().toISOString(),
         }
         setMessages((prev) => [...prev, agentMessage])
@@ -132,7 +131,6 @@ export default function ChatPage() {
 
         <main className="flex-1 flex flex-col h-[calc(100vh-64px)]">
           <div className="flex-1 flex">
-            {/* Agent List */}
             <div className="w-64 border-r border-cockpit-border bg-cockpit-card/20">
               <div className="p-4 border-b border-cockpit-border">
                 <h3 className="font-semibold text-cockpit-text">Agents</h3>
@@ -162,9 +160,7 @@ export default function ChatPage() {
               </div>
             </div>
 
-            {/* Chat Area */}
             <div className="flex-1 flex flex-col">
-              {/* Messages */}
               <div className="flex-1 overflow-y-auto p-6">
                 {messages.length === 0 ? (
                   <div className="h-full flex items-center justify-center">
@@ -221,7 +217,6 @@ export default function ChatPage() {
                 )}
               </div>
 
-              {/* Input */}
               <div className="border-t border-cockpit-border p-4">
                 <div className="max-w-3xl mx-auto flex gap-2">
                   <Input

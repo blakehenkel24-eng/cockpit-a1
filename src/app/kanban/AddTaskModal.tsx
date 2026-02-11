@@ -88,7 +88,7 @@ export default function AddTaskModal({ isOpen, onClose, defaultColumnId = 'todo'
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-4 py-3 bg-slate-900/50 border border-slate-600/50 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cosmic-blue/50 focus:ring-2 focus:ring-cosmic-blue/20 transition-all"
+              className="w-full px-4 py-3 bg-slate-900/50 border border-slate-600/50 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
               placeholder="What needs to be done?"
               autoFocus
             />
@@ -104,7 +104,7 @@ export default function AddTaskModal({ isOpen, onClose, defaultColumnId = 'todo'
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
-              className="w-full px-4 py-3 bg-slate-900/50 border border-slate-600/50 rounded-xl text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cosmic-blue/50 focus:ring-2 focus:ring-cosmic-blue/20 transition-all resize-none"
+              className="w-full px-4 py-3 bg-slate-900/50 border border-slate-600/50 rounded-xl text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all resize-none"
               placeholder="Add details about this task..."
             />
           </div>
@@ -140,7 +140,7 @@ export default function AddTaskModal({ isOpen, onClose, defaultColumnId = 'todo'
               id="column"
               value={columnId}
               onChange={(e) => setColumnId(e.target.value as ColumnId)}
-              className="w-full px-4 py-3 bg-slate-900/50 border border-slate-600/50 rounded-xl text-slate-100 focus:outline-none focus:border-cosmic-blue/50 focus:ring-2 focus:ring-cosmic-blue/20 transition-all appearance-none cursor-pointer"
+              className="w-full px-4 py-3 bg-slate-900/50 border border-slate-600/50 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all appearance-none cursor-pointer"
               style={{
                 backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
                 backgroundRepeat: 'no-repeat',
@@ -166,7 +166,7 @@ export default function AddTaskModal({ isOpen, onClose, defaultColumnId = 'todo'
             <button
               type="submit"
               disabled={!title.trim()}
-              className="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-cosmic-blue to-cosmic-purple text-white font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+              className="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-purple-500 text-white font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
             >
               <Plus className="w-5 h-5" />
               Add Task

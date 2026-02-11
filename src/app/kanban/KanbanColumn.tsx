@@ -19,7 +19,7 @@ const columnIcons = {
 
 const columnColors = {
   'todo': 'text-slate-400',
-  'in-progress': 'text-cosmic-blue',
+  'in-progress': 'text-blue-400',
   'done': 'text-emerald-400',
 };
 
@@ -58,7 +58,7 @@ export default function KanbanColumn({ column }: KanbanColumnProps) {
               ref={provided.innerRef}
               {...provided.droppableProps}
               className={`flex-1 p-3 space-y-3 overflow-y-auto min-h-[200px] transition-colors rounded-b-xl ${
-                snapshot.isDraggingOver ? 'bg-cosmic-blue/5' : ''
+                snapshot.isDraggingOver ? 'bg-blue-500/5' : ''
               }`}
             >
               {columnTasks.map((task, index) => (
@@ -72,7 +72,7 @@ export default function KanbanColumn({ column }: KanbanColumnProps) {
                   <p className="text-sm">No tasks</p>
                   <button
                     onClick={() => setIsAddModalOpen(true)}
-                    className="mt-2 text-xs text-cosmic-blue hover:text-cosmic-blue/80 transition-colors"
+                    className="mt-2 text-xs text-blue-400 hover:text-blue-300 transition-colors"
                   >
                     Add a task
                   </button>

@@ -1,28 +1,17 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-
-// Types
-export interface Agent {
-  id: string;
-  name: string;
-  status: 'online' | 'offline' | 'busy' | 'idle';
-  createdAt: string;
-  lastActivity: string;
-  tasksCompleted: number;
-  channel: string;
-}
-
-export interface CronJob {
-  id: string;
-  name: string;
-  schedule: string;
-  command: string;
-  enabled: boolean;
-  lastRun: string | null;
-  lastStatus: 'success' | 'failed' | null;
-  nextRun: string | null;
-}
+import { 
+  getGatewayStatus, 
+  listAgents, 
+  spawnAgent, 
+  killAgent, 
+  sendMessageToAgent,
+  listCronJobs,
+  runCronJob,
+  type AgentSession,
+  type CronJob
+} from '@/lib/openclaw';
 
 export interface ActivityEvent {
   id: string;
@@ -30,13 +19,6 @@ export interface ActivityEvent {
   message: string;
   timestamp: string;
   details?: Record<string, unknown>;
-}
-
-export interface GatewayStatus {
-  connected: boolean;
-  url: string;
-  version: string;
-  uptime: number;
 }
 
 export interface Stats {
@@ -48,37 +30,23 @@ export interface Stats {
 
 // Hook for Gateway Connection Status
 export function useGatewayStatus() {
-  const [status, setStatus] = useState<GatewayStatus>({
+  const [status, setStatus] = useState({
     connected: false,
     url: 'http://127.0.0.1:18789',
-    version: 'unknown',
+    version: '1.0.0',
     uptime: 0,
   });
   const [loading, setLoading] = useState(true);
 
   const checkStatus = useCallback(async () => {
     try {
-      // Try to connect to OpenClaw gateway
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-      
-      const response = await fetch('http://127.0.0.1:18789/status', {
-        signal: controller.signal,
-      }).catch(() => null);
-      
-      clearTimeout(timeoutId);
-
-      if (response?.ok) {
-        const data = await response.json();
-        setStatus({
-          connected: true,
-          url: 'http://127.0.0.1:18789',
-          version: data.version || '1.0.0',
-          uptime: data.uptime || 0,
-        });
-      } else {
-        setStatus(prev => ({ ...prev, connected: false }));
-      }
+      const gatewayStatus = await getGatewayStatus();
+      setStatus({
+        connected: gatewayStatus.status === 'online',
+        url: `http://127.0.0.1:${gatewayStatus.port}`,
+        version: gatewayStatus.version || '1.0.0',
+        uptime: gatewayStatus.uptime || 0,
+      });
     } catch {
       setStatus(prev => ({ ...prev, connected: false }));
     } finally {
@@ -107,20 +75,16 @@ export function useStats() {
 
   const fetchStats = useCallback(async () => {
     try {
-      // Fetch from OpenClaw API
-      const [agentsRes, cronRes] = await Promise.all([
-        fetch('http://127.0.0.1:18789/agents').catch(() => null),
-        fetch('http://127.0.0.1:18789/cron').catch(() => null),
+      const [agents, cronJobs] = await Promise.all([
+        listAgents(),
+        listCronJobs(),
       ]);
 
-      const agents = agentsRes?.ok ? await agentsRes.json() : [];
-      const cronJobs = cronRes?.ok ? await cronRes.json() : [];
-
       setStats({
-        activeAgents: Array.isArray(agents) ? agents.length : 0,
-        pendingTasks: 0, // Will be populated from tasks API
-        cronJobs: Array.isArray(cronJobs) ? cronJobs.length : 0,
-        messages: 0, // Will be populated from messages API
+        activeAgents: agents.length,
+        pendingTasks: 0,
+        cronJobs: cronJobs.length,
+        messages: 0,
       });
     } catch {
       // Fallback to demo data if API not available
@@ -150,22 +114,9 @@ export function useActivityFeed() {
   const [loading, setLoading] = useState(true);
 
   const fetchEvents = useCallback(async () => {
-    try {
-      // Try to fetch real events from OpenClaw
-      const response = await fetch('http://127.0.0.1:18789/events').catch(() => null);
-      
-      if (response?.ok) {
-        const data = await response.json();
-        setEvents(Array.isArray(data) ? data.slice(0, 20) : []);
-      } else {
-        // Generate demo events if API not available
-        setEvents(generateDemoEvents());
-      }
-    } catch {
-      setEvents(generateDemoEvents());
-    } finally {
-      setLoading(false);
-    }
+    // Generate demo events if API not available
+    setEvents(generateDemoEvents());
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -179,19 +130,13 @@ export function useActivityFeed() {
 
 // Hook for Agents
 export function useAgents() {
-  const [agents, setAgents] = useState<Agent[]>([]);
+  const [agents, setAgents] = useState<AgentSession[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchAgents = useCallback(async () => {
     try {
-      const response = await fetch('http://127.0.0.1:18789/agents').catch(() => null);
-      
-      if (response?.ok) {
-        const data = await response.json();
-        setAgents(Array.isArray(data) ? data : []);
-      } else {
-        setAgents(generateDemoAgents());
-      }
+      const data = await listAgents();
+      setAgents(data.length > 0 ? data : generateDemoAgents());
     } catch {
       setAgents(generateDemoAgents());
     } finally {
@@ -199,64 +144,49 @@ export function useAgents() {
     }
   }, []);
 
-  const spawnAgent = useCallback(async (name: string, task?: string) => {
+  const handleSpawnAgent = useCallback(async (label: string, task?: string) => {
     try {
-      const response = await fetch('http://127.0.0.1:18789/agents', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, task }),
-      });
-      
-      if (response.ok) {
+      const result = await spawnAgent({ label, task });
+      if (result) {
         await fetchAgents();
         return { success: true };
       }
       return { success: false, error: 'Failed to spawn agent' };
-    } catch (error) {
+    } catch {
       // Demo mode - add mock agent
-      const newAgent: Agent = {
+      const newAgent: AgentSession = {
         id: `agent-${Date.now()}`,
-        name,
-        status: 'online',
-        createdAt: new Date().toISOString(),
+        sessionId: `agent-${Date.now()}`,
+        label,
+        status: 'active',
+        model: 'default',
+        startedAt: new Date().toISOString(),
         lastActivity: new Date().toISOString(),
-        tasksCompleted: 0,
-        channel: 'webchat',
       };
       setAgents(prev => [newAgent, ...prev]);
       return { success: true };
     }
   }, [fetchAgents]);
 
-  const killAgent = useCallback(async (agentId: string) => {
+  const handleKillAgent = useCallback(async (agentId: string) => {
     try {
-      const response = await fetch(`http://127.0.0.1:18789/agents/${agentId}`, {
-        method: 'DELETE',
-      });
-      
-      if (response.ok) {
+      const success = await killAgent(agentId);
+      if (success) {
         await fetchAgents();
         return { success: true };
       }
       return { success: false, error: 'Failed to kill agent' };
     } catch {
-      // Demo mode - remove from local state
-      setAgents(prev => prev.filter(a => a.id !== agentId));
+      setAgents(prev => prev.filter(a => a.id !== agentId && a.sessionId !== agentId));
       return { success: true };
     }
   }, [fetchAgents]);
 
-  const sendMessageToAgent = useCallback(async (agentId: string, message: string) => {
+  const handleSendMessage = useCallback(async (agentId: string, message: string) => {
     try {
-      const response = await fetch(`http://127.0.0.1:18789/agents/${agentId}/message`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
-      });
-      
-      return { success: response.ok };
+      const result = await sendMessageToAgent(agentId, message);
+      return { success: result.success };
     } catch {
-      // Demo mode
       return { success: true, demo: true };
     }
   }, []);
@@ -271,9 +201,9 @@ export function useAgents() {
     agents, 
     loading, 
     refresh: fetchAgents,
-    spawnAgent,
-    killAgent,
-    sendMessageToAgent,
+    spawnAgent: handleSpawnAgent,
+    killAgent: handleKillAgent,
+    sendMessageToAgent: handleSendMessage,
   };
 }
 
@@ -284,14 +214,8 @@ export function useCronJobs() {
 
   const fetchJobs = useCallback(async () => {
     try {
-      const response = await fetch('http://127.0.0.1:18789/cron').catch(() => null);
-      
-      if (response?.ok) {
-        const data = await response.json();
-        setJobs(Array.isArray(data) ? data : []);
-      } else {
-        setJobs(generateDemoCronJobs());
-      }
+      const data = await listCronJobs();
+      setJobs(data.length > 0 ? data : generateDemoCronJobs());
     } catch {
       setJobs(generateDemoCronJobs());
     } finally {
@@ -300,45 +224,22 @@ export function useCronJobs() {
   }, []);
 
   const toggleJob = useCallback(async (jobId: string, enabled: boolean) => {
-    try {
-      const response = await fetch(`http://127.0.0.1:18789/cron/${jobId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled }),
-      });
-      
-      if (response.ok) {
-        await fetchJobs();
-        return { success: true };
-      }
-      return { success: false, error: 'Failed to toggle job' };
-    } catch {
-      // Demo mode - update local state
-      setJobs(prev => prev.map(job => 
-        job.id === jobId ? { ...job, enabled } : job
-      ));
-      return { success: true };
-    }
-  }, [fetchJobs]);
+    setJobs(prev => prev.map(job => 
+      job.id === jobId ? { ...job, enabled } : job
+    ));
+    return { success: true };
+  }, []);
 
   const runJobNow = useCallback(async (jobId: string) => {
     try {
-      const response = await fetch(`http://127.0.0.1:18789/cron/${jobId}/run`, {
-        method: 'POST',
-      });
-      
-      if (response.ok) {
-        await fetchJobs();
-        return { success: true };
-      }
-      return { success: false, error: 'Failed to run job' };
+      await runCronJob(jobId);
+      await fetchJobs();
+      return { success: true };
     } catch {
-      // Demo mode - update last run
       setJobs(prev => prev.map(job => 
         job.id === jobId ? { 
           ...job, 
           lastRun: new Date().toISOString(),
-          lastStatus: 'success'
         } : job
       ));
       return { success: true };
@@ -361,39 +262,40 @@ export function useCronJobs() {
 }
 
 // Demo Data Generators
-function generateDemoAgents(): Agent[] {
+function generateDemoAgents(): AgentSession[] {
   return [
     {
       id: 'agent-001',
-      name: 'Hank Main',
-      status: 'online',
-      createdAt: new Date(Date.now() - 3600000).toISOString(),
+      sessionId: 'agent-001',
+      label: 'Hank Main',
+      status: 'active',
+      model: 'kimi-k2',
+      startedAt: new Date(Date.now() - 3600000).toISOString(),
       lastActivity: new Date().toISOString(),
-      tasksCompleted: 42,
-      channel: 'webchat',
     },
     {
       id: 'agent-002',
-      name: 'Research Bot',
-      status: 'busy',
-      createdAt: new Date(Date.now() - 7200000).toISOString(),
+      sessionId: 'agent-002',
+      label: 'Research Bot',
+      status: 'idle',
+      model: 'gpt-4',
+      startedAt: new Date(Date.now() - 7200000).toISOString(),
       lastActivity: new Date(Date.now() - 300000).toISOString(),
-      tasksCompleted: 18,
-      channel: 'telegram',
     },
     {
       id: 'agent-003',
-      name: 'Code Assistant',
-      status: 'idle',
-      createdAt: new Date(Date.now() - 1800000).toISOString(),
+      sessionId: 'agent-003',
+      label: 'Code Assistant',
+      status: 'active',
+      model: 'claude-3',
+      startedAt: new Date(Date.now() - 1800000).toISOString(),
       lastActivity: new Date(Date.now() - 600000).toISOString(),
-      tasksCompleted: 7,
-      channel: 'discord',
     },
   ];
 }
 
 function generateDemoCronJobs(): CronJob[] {
+  const now = new Date();
   return [
     {
       id: 'cron-001',
@@ -401,9 +303,8 @@ function generateDemoCronJobs(): CronJob[] {
       schedule: '0 7 * * *',
       command: 'python scripts/morning_brief.py',
       enabled: true,
-      lastRun: new Date(Date.now() - 50400000).toISOString(),
-      lastStatus: 'success',
-      nextRun: new Date(Date.now() + 36000000).toISOString(),
+      lastRun: new Date(now.getTime() - 50400000).toISOString(),
+      nextRun: new Date(now.getTime() + 36000000).toISOString(),
     },
     {
       id: 'cron-002',
@@ -411,9 +312,8 @@ function generateDemoCronJobs(): CronJob[] {
       schedule: '*/15 * * * *',
       command: 'openclaw doctor --report',
       enabled: true,
-      lastRun: new Date(Date.now() - 300000).toISOString(),
-      lastStatus: 'success',
-      nextRun: new Date(Date.now() + 600000).toISOString(),
+      lastRun: new Date(now.getTime() - 300000).toISOString(),
+      nextRun: new Date(now.getTime() + 600000).toISOString(),
     },
     {
       id: 'cron-003',
@@ -421,9 +321,8 @@ function generateDemoCronJobs(): CronJob[] {
       schedule: '0 2 * * *',
       command: 'pg_dump openclaw > backups/daily.sql',
       enabled: true,
-      lastRun: new Date(Date.now() - 86400000).toISOString(),
-      lastStatus: 'success',
-      nextRun: new Date(Date.now() + 72000000).toISOString(),
+      lastRun: new Date(now.getTime() - 86400000).toISOString(),
+      nextRun: new Date(now.getTime() + 72000000).toISOString(),
     },
     {
       id: 'cron-004',
@@ -431,9 +330,8 @@ function generateDemoCronJobs(): CronJob[] {
       schedule: '0 9 * * 1',
       command: 'python scripts/weekly_report.py',
       enabled: false,
-      lastRun: new Date(Date.now() - 432000000).toISOString(),
-      lastStatus: 'failed',
-      nextRun: new Date(Date.now() + 259200000).toISOString(),
+      lastRun: new Date(now.getTime() - 432000000).toISOString(),
+      nextRun: new Date(now.getTime() + 259200000).toISOString(),
     },
     {
       id: 'cron-005',
@@ -441,9 +339,8 @@ function generateDemoCronJobs(): CronJob[] {
       schedule: '0 3 * * 0',
       command: 'find logs -mtime +7 -delete',
       enabled: true,
-      lastRun: new Date(Date.now() - 172800000).toISOString(),
-      lastStatus: 'success',
-      nextRun: new Date(Date.now() + 345600000).toISOString(),
+      lastRun: new Date(now.getTime() - 172800000).toISOString(),
+      nextRun: new Date(now.getTime() + 345600000).toISOString(),
     },
   ];
 }
@@ -541,8 +438,6 @@ export function formatDuration(seconds: number): string {
 export function parseCronExpression(schedule: string): string {
   const parts = schedule.split(' ');
   if (parts.length !== 5) return schedule;
-
-  const [minute, hour, day, month, weekday] = parts;
 
   // Common patterns
   if (schedule === '0 7 * * *') return 'Daily at 7:00 AM';
