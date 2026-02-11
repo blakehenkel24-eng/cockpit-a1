@@ -9,7 +9,10 @@ import Link from 'next/link'
 
 export default function Dashboard() {
   const { gatewayStatus, setGatewayStatus, agents, cronJobs } = useCockpitStore()
-  const { tasks } = useKanbanStore()
+  const { tasks: tasksRecord } = useKanbanStore()
+  
+  // Convert tasks from Record to Array
+  const tasks = Object.values(tasksRecord)
 
   const todoTasks = tasks.filter((t) => t.status === 'todo')
   const inProgressTasks = tasks.filter((t) => t.status === 'in-progress')
@@ -156,7 +159,7 @@ export default function Dashboard() {
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {[...tasks]
+                    {tasks
                       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
                       .slice(0, 5)
                       .map((task) => (
